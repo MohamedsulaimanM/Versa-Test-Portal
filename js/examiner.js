@@ -1434,11 +1434,15 @@ async function examViewSurveyResponses(surveyId, surveyName) {
         </div>
         <button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(window._examSurveyQuestions, window._examSurveyResponses, window._examSurveyName)">⬇ Export CSV</button>
       </div>
-      <div style="display:flex;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap">
+      <div style="display:flex;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap;align-items:center">
         <select id="examSurveyTestFilter" onchange="examApplySurveyFilter()"
           style="flex:1;min-width:160px;padding:.4rem .65rem;border:1px solid var(--gray-200);border-radius:6px;font-size:.875rem">
           <option value="">All Tests</option>${testOpts}
         </select>
+        <input type="date" id="examSurveyDateFrom" onchange="examApplySurveyFilter()"
+          style="padding:.4rem .65rem;border:1px solid var(--gray-200);border-radius:6px;font-size:.875rem" title="From date">
+        <input type="date" id="examSurveyDateTo" onchange="examApplySurveyFilter()"
+          style="padding:.4rem .65rem;border:1px solid var(--gray-200);border-radius:6px;font-size:.875rem" title="To date">
       </div>
       <div id="examSurveyResponseCards"></div>`;
 
@@ -1450,8 +1454,12 @@ async function examViewSurveyResponses(surveyId, surveyName) {
 
 function examApplySurveyFilter() {
   const testFilter = (qs('#examSurveyTestFilter') || {}).value || '';
+  const dateFrom   = (qs('#examSurveyDateFrom')   || {}).value || '';
+  const dateTo     = (qs('#examSurveyDateTo')     || {}).value || '';
   let filtered = window._examSurveyAllResponses || [];
   if (testFilter) filtered = filtered.filter(r => r.testId === testFilter);
+  if (dateFrom)   filtered = filtered.filter(r => (r.submittedAt || '') >= dateFrom);
+  if (dateTo)     filtered = filtered.filter(r => (r.submittedAt || '') <= dateTo + 'T23:59:59');
 
   window._examSurveyResponses = filtered;
 

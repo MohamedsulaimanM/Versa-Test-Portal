@@ -1236,7 +1236,7 @@ async function adminViewSurveyResponses(surveyId, surveyName) {
         </div>
         <button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(window._adminSurveyQuestions, window._adminSurveyResponses, window._adminSurveyName)">⬇ Export CSV</button>
       </div>
-      <div style="display:flex;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap">
+      <div style="display:flex;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap;align-items:center">
         <select id="adminSurveyTestFilter" onchange="adminApplySurveyFilter()"
           style="flex:1;min-width:160px;padding:.4rem .65rem;border:1px solid var(--gray-200);border-radius:6px;font-size:.875rem">
           <option value="">All Tests</option>${testOpts}
@@ -1245,6 +1245,10 @@ async function adminViewSurveyResponses(surveyId, surveyName) {
           style="flex:1;min-width:160px;padding:.4rem .65rem;border:1px solid var(--gray-200);border-radius:6px;font-size:.875rem">
           <option value="">All Examiners</option>${examinerOpts}
         </select>
+        <input type="date" id="adminSurveyDateFrom" onchange="adminApplySurveyFilter()"
+          style="padding:.4rem .65rem;border:1px solid var(--gray-200);border-radius:6px;font-size:.875rem" title="From date">
+        <input type="date" id="adminSurveyDateTo" onchange="adminApplySurveyFilter()"
+          style="padding:.4rem .65rem;border:1px solid var(--gray-200);border-radius:6px;font-size:.875rem" title="To date">
       </div>
       <div id="adminSurveyResponseCards"></div>`;
 
@@ -1257,9 +1261,13 @@ async function adminViewSurveyResponses(surveyId, surveyName) {
 function adminApplySurveyFilter() {
   const testFilter     = (qs('#adminSurveyTestFilter') || {}).value || '';
   const examinerFilter = (qs('#adminSurveyExamFilter') || {}).value || '';
+  const dateFrom       = (qs('#adminSurveyDateFrom')   || {}).value || '';
+  const dateTo         = (qs('#adminSurveyDateTo')     || {}).value || '';
   let filtered = window._adminSurveyAllResponses || [];
   if (testFilter)     filtered = filtered.filter(r => r.testId === testFilter);
   if (examinerFilter) filtered = filtered.filter(r => r.examinerId === examinerFilter);
+  if (dateFrom)       filtered = filtered.filter(r => (r.submittedAt || '') >= dateFrom);
+  if (dateTo)         filtered = filtered.filter(r => (r.submittedAt || '') <= dateTo + 'T23:59:59');
 
   window._adminSurveyResponses = filtered;
 
