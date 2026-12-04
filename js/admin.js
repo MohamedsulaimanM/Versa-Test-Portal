@@ -1155,6 +1155,9 @@ async function adminViewSurveyResponses(surveyId, surveyName) {
     const testMap = Object.fromEntries(allTests.map(t => [t.id, t.title]));
     const questions = survey ? survey.questions || [] : [];
 
+    window._adminSurveyResponses = responses;
+    window._adminSurveyQuestions = questions;
+
     let html = `
       <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" onclick="renderAdminSurveyView()">&#8592; Back</button>
@@ -1162,10 +1165,8 @@ async function adminViewSurveyResponses(surveyId, surveyName) {
           <div class="page-title" style="font-size:1.1rem">${escHtml(surveyName)} — Responses</div>
           <div style="font-size:.85rem;color:var(--gray-500)">${responses.length} response${responses.length !== 1 ? 's' : ''}</div>
         </div>
-        ${responses.length ? `<button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(${JSON.stringify(questions)}, window._adminSurveyResponses, '${escHtml(surveyName)}')">⬇ Export CSV</button>` : ''}
+        ${responses.length ? `<button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(window._adminSurveyQuestions, window._adminSurveyResponses, '${escHtml(surveyName)}')">⬇ Export CSV</button>` : ''}
       </div>`;
-
-    window._adminSurveyResponses = responses;
 
     if (!responses.length) {
       html += `<div class="card"><div class="card-body" style="text-align:center;padding:2.5rem;color:var(--gray-400)">No responses yet.</div></div>`;
