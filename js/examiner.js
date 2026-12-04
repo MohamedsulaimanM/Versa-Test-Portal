@@ -1221,10 +1221,11 @@ function examSurveyTemplateCardHtml(survey, canEdit) {
           <div>${qPreview || '<div style="font-size:.8rem;color:var(--gray-400)">No questions yet.</div>'}${more}</div>
           <div style="font-size:.78rem;color:var(--gray-400);margin-top:.4rem">${qCount} question${qCount !== 1 ? 's' : ''}</div>
         </div>
-        ${canEdit ? `<div style="display:flex;gap:.4rem;flex-shrink:0">
-          <button class="btn btn-secondary btn-sm" onclick="examEditSurveyTemplate('${survey.id}')">Edit</button>
-          <button class="btn btn-danger btn-sm" onclick="examDeleteSurveyTemplate('${survey.id}')">Delete</button>
-        </div>` : ''}
+        <div style="display:flex;gap:.4rem;flex-shrink:0">
+          <button class="btn btn-ghost btn-sm" onclick="examViewSurveyResponses('${survey.id}','${escHtml(survey.name)}')">📊 Responses</button>
+          ${canEdit ? `<button class="btn btn-secondary btn-sm" onclick="examEditSurveyTemplate('${survey.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="examDeleteSurveyTemplate('${survey.id}')">Delete</button>` : ''}
+        </div>
       </div>
     </div>
   </div>`;
@@ -1345,6 +1346,66 @@ async function examDeleteSurveyTemplate(id) {
 function examSurveyToggle(enabled) {
   const wrap = qs('#examSurveySelectWrap');
   if (wrap) wrap.style.display = enabled ? '' : 'none';
+}
+
+async function examViewSurveyResponses(surveyId, surveyName) {
+  const container = qs('#examSurveyContent');
+  container.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--gray-400)">Loading responses…</div>`;
+
+  try {
+    const [survey, responses, allTests] = await Promise.all([
+      DB.getSurvey(surveyId),
+      DB.getSurveyResponsesBySurveyId(surveyId),
+      DB.getTests()
+    ]);
+
+    const testMap = Object.fromEntries(allTests.map(t => [t.id, t.title]));
+    const questions = survey ? survey.questions || [] : [];
+
+    let html = `
+      <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem">
+        <button class="btn btn-ghost btn-sm" onclick="renderExamSurveyView()">&#8592; Back</button>
+        <div>
+          <div class="page-title" style="font-size:1.1rem">${escHtml(surveyName)} — Responses</div>
+          <div style="font-size:.85rem;color:var(--gray-500)">${responses.length} response${responses.length !== 1 ? 's' : ''}</div>
+        </div>
+      </div>`;
+
+    if (!responses.length) {
+      html += `<div class="card"><div class="card-body" style="text-align:center;padding:2.5rem;color:var(--gray-400)">No responses yet.</div></div>`;
+    } else {
+      html += responses.map(r => {
+        const testTitle = testMap[r.testId] || r.testId;
+        const answerRows = questions.map(q => {
+          const ans = (r.answers || []).find(a => a.questionId === q.id);
+          const val = ans ? ans.value : '—';
+          const display = q.type === 'rating'
+            ? '★'.repeat(Number(val) || 0) + '☆'.repeat(Math.max(0, 5 - (Number(val) || 0)))
+            : escHtml(String(val));
+          return `<tr>
+            <td style="padding:.4rem .75rem;color:var(--gray-600);font-size:.8rem;width:50%">${escHtml(q.text)}</td>
+            <td style="padding:.4rem .75rem;font-size:.875rem">${display}</td>
+          </tr>`;
+        }).join('');
+
+        return `<div class="card" style="margin-bottom:.75rem">
+          <div class="card-body" style="padding:1rem 1.25rem">
+            <div style="display:flex;justify-content:space-between;margin-bottom:.6rem;font-size:.8rem;color:var(--gray-500)">
+              <span>📋 ${escHtml(testTitle)}</span>
+              <span>${fmtDate(r.submittedAt)}</span>
+            </div>
+            <table style="width:100%;border-collapse:collapse;border:1px solid var(--gray-100);border-radius:6px;overflow:hidden">
+              ${answerRows}
+            </table>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    container.innerHTML = html;
+  } catch (e) {
+    container.innerHTML = `<div style="color:var(--danger);padding:1rem">Failed to load responses: ${escHtml(e.message)}</div>`;
+  }
 }
 
 /* ════════════════════════════════════════════

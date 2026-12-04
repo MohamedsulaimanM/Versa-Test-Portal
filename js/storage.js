@@ -203,6 +203,10 @@ const DB = {
     const snap = await db.collection('surveyResponses').where('testId', '==', testId).get();
     return snap.docs.map(d => d.data());
   },
+  async getSurveyResponsesBySurveyId(surveyId) {
+    const snap = await db.collection('surveyResponses').where('surveyId', '==', surveyId).get();
+    return snap.docs.map(d => d.data()).sort((a, b) => (b.submittedAt || '').localeCompare(a.submittedAt || ''));
+  },
 
   _hash(s) {
     let h = 5381;
