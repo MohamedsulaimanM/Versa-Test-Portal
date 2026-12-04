@@ -195,6 +195,12 @@ const DB = {
   async addSurveyResponse(r) {
     await db.collection('surveyResponses').doc(r.id).set(r);
   },
+  async clearSurveyResponsesByIds(ids) {
+    if (!ids.length) return;
+    const batch = db.batch();
+    ids.forEach(id => batch.delete(db.collection('surveyResponses').doc(id)));
+    await batch.commit();
+  },
   async getSurveyResponseBySubId(subId) {
     const snap = await db.collection('surveyResponses').where('submissionId', '==', subId).get();
     return snap.empty ? null : snap.docs[0].data();

@@ -1432,6 +1432,10 @@ async function examViewSurveyResponses(surveyId, surveyName) {
           <div class="page-title" style="font-size:1.1rem">${escHtml(surveyName)} — Responses</div>
           <div id="examSurveyRespCount" style="font-size:.85rem;color:var(--gray-500)">${responses.length} response${responses.length !== 1 ? 's' : ''}</div>
         </div>
+        <button class="btn btn-danger btn-sm" onclick="examClearSurveyResponses()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+          Clear Responses
+        </button>
         <button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(window._examSurveyQuestions, window._examSurveyResponses, window._examSurveyName)">⬇ Export CSV</button>
       </div>
       <div style="display:flex;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap;align-items:center">
@@ -1506,6 +1510,30 @@ function examApplySurveyFilter() {
       </div>
     </div>`;
   }).join('');
+}
+
+async function examClearSurveyResponses() {
+  const testFilter = (qs('#examSurveyTestFilter') || {}).value || '';
+  const dateFrom   = (qs('#examSurveyDateFrom')   || {}).value || '';
+  const dateTo     = (qs('#examSurveyDateTo')     || {}).value || '';
+
+  let label = 'ALL responses for this survey';
+  if (testFilter) label = 'responses for this test';
+  if (dateFrom || dateTo) label += ' in the selected date range';
+
+  if (!confirm(`Are you sure you want to delete ${label}? This cannot be undone.`)) return;
+
+  const toDelete = (window._examSurveyResponses || []).map(r => r.id);
+  if (!toDelete.length) { toast('No responses to clear.', 'warning'); return; }
+
+  try {
+    await DB.clearSurveyResponsesByIds(toDelete);
+    window._examSurveyAllResponses = (window._examSurveyAllResponses || []).filter(r => !toDelete.includes(r.id));
+    examApplySurveyFilter();
+    toast('Responses cleared.', 'success');
+  } catch (e) {
+    toast(`Failed to clear: ${e.message}`, 'danger');
+  }
 }
 
 function exportSurveyResponsesCsv(questions, responses, surveyName) {

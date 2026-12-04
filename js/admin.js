@@ -1234,6 +1234,10 @@ async function adminViewSurveyResponses(surveyId, surveyName) {
           <div class="page-title" style="font-size:1.1rem">${escHtml(surveyName)} — Responses</div>
           <div id="adminSurveyRespCount" style="font-size:.85rem;color:var(--gray-500)">${responses.length} response${responses.length !== 1 ? 's' : ''}</div>
         </div>
+        <button class="btn btn-danger btn-sm" onclick="adminClearSurveyResponses()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+          Clear Responses
+        </button>
         <button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(window._adminSurveyQuestions, window._adminSurveyResponses, window._adminSurveyName)">⬇ Export CSV</button>
       </div>
       <div style="display:flex;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap;align-items:center">
@@ -1314,6 +1318,34 @@ function adminApplySurveyFilter() {
       </div>
     </div>`;
   }).join('');
+}
+
+async function adminClearSurveyResponses() {
+  const testFilter     = (qs('#adminSurveyTestFilter') || {}).value || '';
+  const examinerFilter = (qs('#adminSurveyExamFilter') || {}).value || '';
+  const dateFrom       = (qs('#adminSurveyDateFrom')   || {}).value || '';
+  const dateTo         = (qs('#adminSurveyDateTo')     || {}).value || '';
+
+  let label = 'ALL responses for this survey';
+  if (testFilter && examinerFilter) label = 'responses for this test and examiner';
+  else if (testFilter)     label = 'responses for this test';
+  else if (examinerFilter) label = 'responses for this examiner';
+  if (dateFrom || dateTo) label += ' in the selected date range';
+
+  if (!confirm(`Are you sure you want to delete ${label}? This cannot be undone.`)) return;
+
+  const toDelete = (window._adminSurveyResponses || []).map(r => r.id);
+  if (!toDelete.length) { toast('No responses to clear.', 'warning'); return; }
+
+  try {
+    await DB.clearSurveyResponsesByIds(toDelete);
+    // Remove deleted from allResponses and re-render
+    window._adminSurveyAllResponses = (window._adminSurveyAllResponses || []).filter(r => !toDelete.includes(r.id));
+    adminApplySurveyFilter();
+    toast('Responses cleared.', 'success');
+  } catch (e) {
+    toast(`Failed to clear: ${e.message}`, 'danger');
+  }
 }
 
 function exportSurveyResponsesCsv(questions, responses, surveyName) {
