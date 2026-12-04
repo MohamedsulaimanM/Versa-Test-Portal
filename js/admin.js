@@ -1200,67 +1200,112 @@ async function adminViewSurveyResponses(surveyId, surveyName) {
   container.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--gray-400)">Loading responses…</div>`;
 
   try {
-    const [survey, responses, allTests] = await Promise.all([
+    const [survey, responses, allTests, examiners] = await Promise.all([
       DB.getSurvey(surveyId),
       DB.getSurveyResponsesBySurveyId(surveyId),
-      DB.getTests()
+      DB.getTests(),
+      DB.getExaminers()
     ]);
 
-    const testMap = Object.fromEntries(allTests.map(t => [t.id, t.title]));
-    const questions = survey ? survey.questions || [] : [];
+    const testMap     = Object.fromEntries(allTests.map(t => [t.id, t.title]));
+    const examinerMap = Object.fromEntries(examiners.map(e => [e.id, e.name]));
+    const questions   = survey ? survey.questions || [] : [];
 
-    window._adminSurveyResponses = responses;
-    window._adminSurveyQuestions = questions;
+    window._adminSurveyAllResponses = responses;
+    window._adminSurveyQuestions    = questions;
+    window._adminSurveyTestMap      = testMap;
+    window._adminSurveyExaminerMap  = examinerMap;
+    window._adminSurveyName         = surveyName;
 
-    let html = `
-      <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem;flex-wrap:wrap">
+    // Build test options from responses
+    const uniqueTestIds = [...new Set(responses.map(r => r.testId).filter(Boolean))];
+    const testOpts = uniqueTestIds.map(id =>
+      `<option value="${id}">${escHtml(testMap[id] || id)}</option>`).join('');
+
+    // Build examiner options from responses
+    const uniqueExaminerIds = [...new Set(responses.map(r => r.examinerId).filter(Boolean))];
+    const examinerOpts = uniqueExaminerIds.map(id =>
+      `<option value="${id}">${escHtml(examinerMap[id] || id)}</option>`).join('');
+
+    container.innerHTML = `
+      <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1rem;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" onclick="renderAdminSurveyView()">&#8592; Back</button>
         <div style="flex:1">
           <div class="page-title" style="font-size:1.1rem">${escHtml(surveyName)} — Responses</div>
-          <div style="font-size:.85rem;color:var(--gray-500)">${responses.length} response${responses.length !== 1 ? 's' : ''}</div>
+          <div id="adminSurveyRespCount" style="font-size:.85rem;color:var(--gray-500)">${responses.length} response${responses.length !== 1 ? 's' : ''}</div>
         </div>
-        ${responses.length ? `<button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(window._adminSurveyQuestions, window._adminSurveyResponses, '${escHtml(surveyName)}')">⬇ Export CSV</button>` : ''}
-      </div>`;
+        <button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(window._adminSurveyQuestions, window._adminSurveyResponses, window._adminSurveyName)">⬇ Export CSV</button>
+      </div>
+      <div style="display:flex;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap">
+        <select id="adminSurveyTestFilter" onchange="adminApplySurveyFilter()"
+          style="flex:1;min-width:160px;padding:.4rem .65rem;border:1px solid var(--gray-200);border-radius:6px;font-size:.875rem">
+          <option value="">All Tests</option>${testOpts}
+        </select>
+        <select id="adminSurveyExamFilter" onchange="adminApplySurveyFilter()"
+          style="flex:1;min-width:160px;padding:.4rem .65rem;border:1px solid var(--gray-200);border-radius:6px;font-size:.875rem">
+          <option value="">All Examiners</option>${examinerOpts}
+        </select>
+      </div>
+      <div id="adminSurveyResponseCards"></div>`;
 
-    if (!responses.length) {
-      html += `<div class="card"><div class="card-body" style="text-align:center;padding:2.5rem;color:var(--gray-400)">No responses yet.</div></div>`;
-    } else {
-      html += responses.map(r => {
-        const testTitle = testMap[r.testId] || r.testId;
-        const takerName = r.name ? escHtml(r.name) : '<em style="color:var(--gray-400)">Unknown</em>';
-        const answerRows = questions.map(q => {
-          const ans = (r.answers || []).find(a => a.questionId === q.id);
-          const val = ans ? ans.value : '—';
-          const display = q.type === 'rating'
-            ? '★'.repeat(Number(val) || 0) + '☆'.repeat(Math.max(0, 5 - (Number(val) || 0)))
-            : escHtml(String(val));
-          return `<tr>
-            <td style="padding:.4rem .75rem;color:var(--gray-600);font-size:.8rem;width:50%">${escHtml(q.text)}</td>
-            <td style="padding:.4rem .75rem;font-size:.875rem">${display}</td>
-          </tr>`;
-        }).join('');
-
-        return `<div class="card" style="margin-bottom:.75rem">
-          <div class="card-body" style="padding:1rem 1.25rem">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.6rem">
-              <div>
-                <div style="font-weight:600;font-size:.9rem">${takerName}</div>
-                <div style="font-size:.8rem;color:var(--gray-500)">📋 ${escHtml(testTitle)}</div>
-              </div>
-              <span style="font-size:.8rem;color:var(--gray-500)">${fmtDate(r.submittedAt)}</span>
-            </div>
-            <table style="width:100%;border-collapse:collapse;border:1px solid var(--gray-100);border-radius:6px;overflow:hidden">
-              ${answerRows}
-            </table>
-          </div>
-        </div>`;
-      }).join('');
-    }
-
-    container.innerHTML = html;
+    adminApplySurveyFilter();
   } catch (e) {
     container.innerHTML = `<div style="color:var(--danger);padding:1rem">Failed to load responses: ${escHtml(e.message)}</div>`;
   }
+}
+
+function adminApplySurveyFilter() {
+  const testFilter     = (qs('#adminSurveyTestFilter') || {}).value || '';
+  const examinerFilter = (qs('#adminSurveyExamFilter') || {}).value || '';
+  let filtered = window._adminSurveyAllResponses || [];
+  if (testFilter)     filtered = filtered.filter(r => r.testId === testFilter);
+  if (examinerFilter) filtered = filtered.filter(r => r.examinerId === examinerFilter);
+
+  window._adminSurveyResponses = filtered;
+
+  const countEl = qs('#adminSurveyRespCount');
+  if (countEl) countEl.textContent = `${filtered.length} response${filtered.length !== 1 ? 's' : ''}`;
+
+  const cards = qs('#adminSurveyResponseCards');
+  if (!cards) return;
+
+  const questions = window._adminSurveyQuestions || [];
+  const testMap   = window._adminSurveyTestMap   || {};
+
+  if (!filtered.length) {
+    cards.innerHTML = `<div class="card"><div class="card-body" style="text-align:center;padding:2.5rem;color:var(--gray-400)">No responses match the selected filters.</div></div>`;
+    return;
+  }
+
+  cards.innerHTML = filtered.map(r => {
+    const testTitle = testMap[r.testId] || r.testId;
+    const takerName = r.name ? escHtml(r.name) : '<em style="color:var(--gray-400)">Unknown</em>';
+    const answerRows = questions.map(q => {
+      const ans = (r.answers || []).find(a => a.questionId === q.id);
+      const val = ans ? ans.value : '—';
+      const display = q.type === 'rating'
+        ? '★'.repeat(Number(val) || 0) + '☆'.repeat(Math.max(0, 5 - (Number(val) || 0)))
+        : escHtml(String(val));
+      return `<tr>
+        <td style="padding:.4rem .75rem;color:var(--gray-600);font-size:.8rem;width:50%">${escHtml(q.text)}</td>
+        <td style="padding:.4rem .75rem;font-size:.875rem">${display}</td>
+      </tr>`;
+    }).join('');
+    return `<div class="card" style="margin-bottom:.75rem">
+      <div class="card-body" style="padding:1rem 1.25rem">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.6rem">
+          <div>
+            <div style="font-weight:600;font-size:.9rem">${takerName}</div>
+            <div style="font-size:.8rem;color:var(--gray-500)">📋 ${escHtml(testTitle)}</div>
+          </div>
+          <span style="font-size:.8rem;color:var(--gray-500)">${fmtDate(r.submittedAt)}</span>
+        </div>
+        <table style="width:100%;border-collapse:collapse;border:1px solid var(--gray-100);border-radius:6px;overflow:hidden">
+          ${answerRows}
+        </table>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 function exportSurveyResponsesCsv(questions, responses, surveyName) {

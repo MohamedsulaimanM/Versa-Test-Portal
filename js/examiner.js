@@ -1410,64 +1410,94 @@ async function examViewSurveyResponses(surveyId, surveyName) {
     const [survey, responses, allTests] = await Promise.all([
       DB.getSurvey(surveyId),
       DB.getSurveyResponsesBySurveyId(surveyId),
-      DB.getTests()
+      DB.getExaminerTests(examSess.get().id)
     ]);
 
     const testMap = Object.fromEntries(allTests.map(t => [t.id, t.title]));
     const questions = survey ? survey.questions || [] : [];
 
-    window._examSurveyResponses = responses;
-    window._examSurveyQuestions = questions;
+    window._examSurveyAllResponses = responses;
+    window._examSurveyQuestions    = questions;
+    window._examSurveyTestMap      = testMap;
+    window._examSurveyName         = surveyName;
 
-    let html = `
-      <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem;flex-wrap:wrap">
+    const uniqueTestIds = [...new Set(responses.map(r => r.testId).filter(Boolean))];
+    const testOpts = uniqueTestIds.map(id =>
+      `<option value="${id}">${escHtml(testMap[id] || id)}</option>`).join('');
+
+    container.innerHTML = `
+      <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1rem;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" onclick="renderExamSurveyView()">&#8592; Back</button>
         <div style="flex:1">
           <div class="page-title" style="font-size:1.1rem">${escHtml(surveyName)} — Responses</div>
-          <div style="font-size:.85rem;color:var(--gray-500)">${responses.length} response${responses.length !== 1 ? 's' : ''}</div>
+          <div id="examSurveyRespCount" style="font-size:.85rem;color:var(--gray-500)">${responses.length} response${responses.length !== 1 ? 's' : ''}</div>
         </div>
-        ${responses.length ? `<button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(window._examSurveyQuestions, window._examSurveyResponses, '${escHtml(surveyName)}')">⬇ Export CSV</button>` : ''}
-      </div>`;
+        <button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(window._examSurveyQuestions, window._examSurveyResponses, window._examSurveyName)">⬇ Export CSV</button>
+      </div>
+      <div style="display:flex;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap">
+        <select id="examSurveyTestFilter" onchange="examApplySurveyFilter()"
+          style="flex:1;min-width:160px;padding:.4rem .65rem;border:1px solid var(--gray-200);border-radius:6px;font-size:.875rem">
+          <option value="">All Tests</option>${testOpts}
+        </select>
+      </div>
+      <div id="examSurveyResponseCards"></div>`;
 
-    if (!responses.length) {
-      html += `<div class="card"><div class="card-body" style="text-align:center;padding:2.5rem;color:var(--gray-400)">No responses yet.</div></div>`;
-    } else {
-      html += responses.map(r => {
-        const testTitle = testMap[r.testId] || r.testId;
-        const takerName = r.name ? escHtml(r.name) : '<em style="color:var(--gray-400)">Unknown</em>';
-        const answerRows = questions.map(q => {
-          const ans = (r.answers || []).find(a => a.questionId === q.id);
-          const val = ans ? ans.value : '—';
-          const display = q.type === 'rating'
-            ? '★'.repeat(Number(val) || 0) + '☆'.repeat(Math.max(0, 5 - (Number(val) || 0)))
-            : escHtml(String(val));
-          return `<tr>
-            <td style="padding:.4rem .75rem;color:var(--gray-600);font-size:.8rem;width:50%">${escHtml(q.text)}</td>
-            <td style="padding:.4rem .75rem;font-size:.875rem">${display}</td>
-          </tr>`;
-        }).join('');
-
-        return `<div class="card" style="margin-bottom:.75rem">
-          <div class="card-body" style="padding:1rem 1.25rem">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.6rem">
-              <div>
-                <div style="font-weight:600;font-size:.9rem">${takerName}</div>
-                <div style="font-size:.8rem;color:var(--gray-500)">📋 ${escHtml(testTitle)}</div>
-              </div>
-              <span style="font-size:.8rem;color:var(--gray-500)">${fmtDate(r.submittedAt)}</span>
-            </div>
-            <table style="width:100%;border-collapse:collapse;border:1px solid var(--gray-100);border-radius:6px;overflow:hidden">
-              ${answerRows}
-            </table>
-          </div>
-        </div>`;
-      }).join('');
-    }
-
-    container.innerHTML = html;
+    examApplySurveyFilter();
   } catch (e) {
     container.innerHTML = `<div style="color:var(--danger);padding:1rem">Failed to load responses: ${escHtml(e.message)}</div>`;
   }
+}
+
+function examApplySurveyFilter() {
+  const testFilter = (qs('#examSurveyTestFilter') || {}).value || '';
+  let filtered = window._examSurveyAllResponses || [];
+  if (testFilter) filtered = filtered.filter(r => r.testId === testFilter);
+
+  window._examSurveyResponses = filtered;
+
+  const countEl = qs('#examSurveyRespCount');
+  if (countEl) countEl.textContent = `${filtered.length} response${filtered.length !== 1 ? 's' : ''}`;
+
+  const cards = qs('#examSurveyResponseCards');
+  if (!cards) return;
+
+  const questions = window._examSurveyQuestions || [];
+  const testMap   = window._examSurveyTestMap   || {};
+
+  if (!filtered.length) {
+    cards.innerHTML = `<div class="card"><div class="card-body" style="text-align:center;padding:2.5rem;color:var(--gray-400)">No responses match the selected filter.</div></div>`;
+    return;
+  }
+
+  cards.innerHTML = filtered.map(r => {
+    const testTitle = testMap[r.testId] || r.testId;
+    const takerName = r.name ? escHtml(r.name) : '<em style="color:var(--gray-400)">Unknown</em>';
+    const answerRows = questions.map(q => {
+      const ans = (r.answers || []).find(a => a.questionId === q.id);
+      const val = ans ? ans.value : '—';
+      const display = q.type === 'rating'
+        ? '★'.repeat(Number(val) || 0) + '☆'.repeat(Math.max(0, 5 - (Number(val) || 0)))
+        : escHtml(String(val));
+      return `<tr>
+        <td style="padding:.4rem .75rem;color:var(--gray-600);font-size:.8rem;width:50%">${escHtml(q.text)}</td>
+        <td style="padding:.4rem .75rem;font-size:.875rem">${display}</td>
+      </tr>`;
+    }).join('');
+    return `<div class="card" style="margin-bottom:.75rem">
+      <div class="card-body" style="padding:1rem 1.25rem">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.6rem">
+          <div>
+            <div style="font-weight:600;font-size:.9rem">${takerName}</div>
+            <div style="font-size:.8rem;color:var(--gray-500)">📋 ${escHtml(testTitle)}</div>
+          </div>
+          <span style="font-size:.8rem;color:var(--gray-500)">${fmtDate(r.submittedAt)}</span>
+        </div>
+        <table style="width:100%;border-collapse:collapse;border:1px solid var(--gray-100);border-radius:6px;overflow:hidden">
+          ${answerRows}
+        </table>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 function exportSurveyResponsesCsv(questions, responses, surveyName) {
