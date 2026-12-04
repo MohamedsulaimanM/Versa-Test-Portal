@@ -164,6 +164,33 @@ const DB = {
     await db.collection('driveFiles').doc(fileId).delete();
   },
 
+  /* ── Surveys (templates) ── */
+  async getSurveys() {
+    const snap = await db.collection('surveys').get();
+    return snap.docs.map(d => d.data()).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  },
+  async getExaminerSurveys(examinerId) {
+    const [mine, global] = await Promise.all([
+      db.collection('surveys').where('examinerId', '==', examinerId).get(),
+      db.collection('surveys').where('examinerId', '==', '').get()
+    ]);
+    const seen = new Set();
+    return [...mine.docs, ...global.docs]
+      .map(d => d.data())
+      .filter(s => { if (seen.has(s.id)) return false; seen.add(s.id); return true; })
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  },
+  async getSurvey(id) {
+    const doc = await db.collection('surveys').doc(id).get();
+    return doc.exists ? doc.data() : null;
+  },
+  async upsertSurvey(s) {
+    await db.collection('surveys').doc(s.id).set(s);
+  },
+  async deleteSurvey(id) {
+    await db.collection('surveys').doc(id).delete();
+  },
+
   /* ── Survey Responses ── */
   async addSurveyResponse(r) {
     await db.collection('surveyResponses').doc(r.id).set(r);

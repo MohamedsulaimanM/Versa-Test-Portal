@@ -30,13 +30,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   }, 500);
 
   // ── Survey ──
-  if (test.surveyEnabled && test.surveyQuestions && test.surveyQuestions.length) {
+  if (test.surveyEnabled && test.surveyId) {
     try {
-      const existing = await DB.getSurveyResponseBySubId(subId);
-      if (!existing) {
-        renderSurveyQuestions(test.surveyQuestions);
-        qs('#surveySection').style.display = '';
-        qs('#surveySubmitBtn').onclick = () => submitSurvey(sub, test);
+      const survey = await DB.getSurvey(test.surveyId);
+      if (survey && survey.questions && survey.questions.length) {
+        const existing = await DB.getSurveyResponseBySubId(subId);
+        if (!existing) {
+          renderSurveyQuestions(survey.questions);
+          qs('#surveySection').style.display = '';
+          qs('#surveySubmitBtn').onclick = () => submitSurvey(sub, test, survey.questions);
+        }
       }
     } catch (_) {}
   }
@@ -101,11 +104,11 @@ function surveyYNClick(qId, val) {
   if (first) first.closest('div').dataset.selected = val;
 }
 
-async function submitSurvey(sub, test) {
+async function submitSurvey(sub, test, questions) {
   const answers = [];
   let allAnswered = true;
 
-  for (const q of test.surveyQuestions) {
+  for (const q of questions) {
     let value = '';
     if (q.type === 'text') {
       value = (qs(`#sq_${q.id}`) || {}).value || '';

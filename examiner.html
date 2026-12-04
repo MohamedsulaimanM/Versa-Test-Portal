@@ -270,6 +270,22 @@
                     <strong>Note:</strong> Log in to SharePoint using your O365 ID and locate the uploaded file. Click the three dots (<strong>&#8943;</strong>) &#8594; <strong>Manage Access</strong> &#8594; <strong>Links</strong>, then copy the <em>"Anyone with the link can view"</em> link and paste it here.
                   </div>
                 </div>
+                <hr class="divider">
+                <div style="display:flex;align-items:flex-start;gap:.6rem">
+                  <input type="checkbox" id="examEditorSurveyEnabled" style="margin-top:.2rem;width:15px;height:15px;flex-shrink:0;cursor:pointer"
+                    onchange="examSurveyToggle(this.checked)">
+                  <label for="examEditorSurveyEnabled" style="cursor:pointer;margin:0">
+                    <span class="form-label" style="display:block;margin-bottom:.15rem">Enable Post-Test Survey</span>
+                    <span class="form-hint">Show a feedback survey to candidates after they complete this test.</span>
+                  </label>
+                </div>
+                <div id="examSurveySelectWrap" style="display:none;margin-top:.75rem">
+                  <label class="form-label">Survey Template</label>
+                  <select id="examEditorSurveyId" class="form-control">
+                    <option value="">— Select a survey —</option>
+                  </select>
+                  <div class="form-hint">Create surveys under <strong>Survey</strong> in the sidebar, then assign one here.</div>
+                </div>
               </div>
             </div>
           </div>
