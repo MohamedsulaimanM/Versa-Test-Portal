@@ -85,7 +85,7 @@ function renderSurveyQuestions(questions) {
       const stars = [1,2,3,4,5].map(v =>
         `<button type="button" class="sq-star" data-sq="${q.id}" data-val="${v}"
           onclick="surveyStarClick('${q.id}',${v})"
-          style="background:none;border:none;cursor:pointer;font-size:1.6rem;color:var(--gray-200);padding:0 2px;transition:color .15s">★</button>`
+          style="background:none;border:none;cursor:pointer;font-size:1.6rem;color:#cbd5e1;padding:0 2px;transition:color .15s">★</button>`
       ).join('');
       input = `<div id="sq_${q.id}" style="display:flex;gap:2px">${stars}</div>`;
 
@@ -115,7 +115,7 @@ function renderSurveyQuestions(questions) {
 
 function surveyStarClick(qId, val) {
   document.querySelectorAll(`.sq-star[data-sq="${qId}"]`).forEach(btn => {
-    btn.style.color = parseInt(btn.dataset.val) <= val ? '#f59e0b' : 'var(--gray-200)';
+    btn.style.color = parseInt(btn.dataset.val) <= val ? '#f59e0b' : '#cbd5e1';
   });
   const container = qs(`#sq_${qId}`);
   container.dataset.selected = val;
