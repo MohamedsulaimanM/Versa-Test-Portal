@@ -790,7 +790,7 @@ async function viewSub(subId) {
   const questions = test.questions || [];
   const answers   = sub.answers   || [];
 
-  qs('#subDetailBody').innerHTML = `
+  const examHtml = `
     <div style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:1.25rem;padding-bottom:1rem;border-bottom:1px solid var(--gray-200)">
       <div><span style="color:var(--gray-500);font-size:.8rem">Score</span><br><strong>${sub.score}%</strong></div>
       <div><span style="color:var(--gray-500);font-size:.8rem">Points</span><br><strong>${sub.earned}/${sub.total}</strong></div>
@@ -801,16 +801,33 @@ async function viewSub(subId) {
     ${answers.map((ans, i) => {
       const q = questions[ans.originalIdx !== undefined ? ans.originalIdx : i] || questions[i];
       return renderSubAnswer(q, i, ans);
-    }).join('')}
-    <div id="subDetailSurvey"></div>`;
+    }).join('')}`;
+
+  qs('#subDetailBody').innerHTML = `
+    <div style="display:flex;gap:0;border-bottom:2px solid var(--gray-200);margin-bottom:1.25rem">
+      <button id="sdTabExam" onclick="sdSwitchTab('exam')"
+        style="padding:.5rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid var(--primary);margin-bottom:-2px;color:var(--primary)">
+        Exam Result
+      </button>
+      <button id="sdTabSurvey" onclick="sdSwitchTab('survey')"
+        style="padding:.5rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--gray-400)">
+        Survey Response
+      </button>
+    </div>
+    <div id="sdPaneExam">${examHtml}</div>
+    <div id="sdPaneSurvey" style="display:none">
+      <div style="text-align:center;padding:2rem;color:var(--gray-400);font-size:.875rem">Loading…</div>
+    </div>`;
 
   qs('#subDetailOverlay').style.display = 'flex';
 
   try {
     const surveyResp = await DB.getSurveyResponseBySubId(subId);
-    if (!surveyResp) return;
+    const pane = qs('#sdPaneSurvey');
+    if (!pane) return;
+    if (!surveyResp) { pane.innerHTML = `<div style="text-align:center;padding:2.5rem;color:var(--gray-400)">No survey response submitted.</div>`; return; }
     const survey = await DB.getSurvey(surveyResp.surveyId);
-    if (!survey || !survey.questions?.length) return;
+    if (!survey || !survey.questions?.length) { pane.innerHTML = `<div style="text-align:center;padding:2.5rem;color:var(--gray-400)">Survey data unavailable.</div>`; return; }
     const rows = survey.questions.map(q => {
       const ans = (surveyResp.answers || []).find(a => a.questionId === q.id);
       const val = ans ? ans.value : '—';
@@ -818,19 +835,29 @@ async function viewSub(subId) {
         ? '★'.repeat(Number(val) || 0) + '☆'.repeat(Math.max(0, 5 - (Number(val) || 0)))
         : escHtml(String(val));
       return `<tr>
-        <td style="padding:.4rem .75rem;color:var(--gray-600);font-size:.8rem;width:55%">${escHtml(q.text)}</td>
-        <td style="padding:.4rem .75rem;font-size:.875rem">${display}</td>
+        <td style="padding:.5rem .75rem;color:var(--gray-600);font-size:.8rem;width:55%;border-bottom:1px solid var(--gray-100)">${escHtml(q.text)}</td>
+        <td style="padding:.5rem .75rem;font-size:.875rem;border-bottom:1px solid var(--gray-100)">${display}</td>
       </tr>`;
     }).join('');
-    const surveyDiv = qs('#subDetailSurvey');
-    if (surveyDiv) surveyDiv.innerHTML = `
-      <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--gray-200)">
-        <div style="font-size:.85rem;font-weight:600;color:var(--gray-600);margin-bottom:.75rem">Survey Response — ${escHtml(survey.name)}</div>
-        <table style="width:100%;border-collapse:collapse;border:1px solid var(--gray-100);border-radius:6px;overflow:hidden">
-          ${rows}
-        </table>
-      </div>`;
-  } catch (_) {}
+    pane.innerHTML = `
+      <div style="font-size:.8rem;color:var(--gray-500);margin-bottom:.75rem">${escHtml(survey.name)}</div>
+      <table style="width:100%;border-collapse:collapse;border:1px solid var(--gray-200);border-radius:6px;overflow:hidden">
+        ${rows}
+      </table>`;
+  } catch (_) {
+    const pane = qs('#sdPaneSurvey');
+    if (pane) pane.innerHTML = `<div style="text-align:center;padding:2.5rem;color:var(--gray-400)">No survey response submitted.</div>`;
+  }
+}
+
+function sdSwitchTab(tab) {
+  const isExam = tab === 'exam';
+  qs('#sdPaneExam').style.display   = isExam ? '' : 'none';
+  qs('#sdPaneSurvey').style.display = isExam ? 'none' : '';
+  qs('#sdTabExam').style.borderBottomColor  = isExam ? 'var(--primary)' : 'transparent';
+  qs('#sdTabExam').style.color              = isExam ? 'var(--primary)' : 'var(--gray-400)';
+  qs('#sdTabSurvey').style.borderBottomColor = isExam ? 'transparent' : 'var(--primary)';
+  qs('#sdTabSurvey').style.color             = isExam ? 'var(--gray-400)' : 'var(--primary)';
 }
 
 function renderSubAnswer(q, idx, ans) {
