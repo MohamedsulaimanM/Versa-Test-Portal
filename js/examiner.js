@@ -1410,10 +1410,8 @@ function renderExamSurveyEditor() {
             <option value="text">Text</option>
             <option value="rating">Rating (stars)</option>
             <option value="yesno">Yes / No</option>
-            <option value="choice">Multiple choice</option>
           </select>
           <input id="examTplQText" class="form-control" placeholder="Question text…" style="flex:1;min-width:200px;font-size:.85rem;padding:.3rem .6rem">
-          <input id="examTplQOpts" class="form-control" placeholder="Options (comma-sep, choice only)" style="flex:1;min-width:140px;font-size:.85rem;padding:.3rem .6rem">
           <button class="btn btn-secondary btn-sm" onclick="examSurveyTplAddQ()">+ Add</button>
         </div>
         <div style="display:flex;gap:.5rem">
@@ -1444,14 +1442,9 @@ function examSurveyTplAddQ() {
   if (!text) { toast('Enter question text.', 'warning'); return; }
 
   const q = { id: uid(), type, text };
-  if (type === 'choice') {
-    q.options = (qs('#examTplQOpts').value || '').split(',').map(o => o.trim()).filter(Boolean);
-    if (q.options.length < 2) { toast('Choice questions need at least 2 options.', 'warning'); return; }
-  }
 
   _examSurveyEditing.questions.push(q);
   qs('#examTplQText').value = '';
-  qs('#examTplQOpts').value = '';
   qs('#examTplQList').innerHTML = _examSurveyEditing.questions.map((q2, i) => examSurveyTplQRow(q2, i)).join('');
 }
 
