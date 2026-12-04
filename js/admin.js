@@ -68,6 +68,7 @@ function navigate(view) {
   if (view === 'results')   renderResultsList();
   if (view === 'downloads') renderDownloadsList();
   if (view === 'settings')  loadEmailJSConfig();
+  if (view === 'survey')    renderAdminSurveyView();
   if (view === 'examiners') renderExaminersList();
   if (view === 'create' && !editingTest) openCreateTest();
 }
@@ -955,6 +956,143 @@ qs('#dlTemplateBtn').addEventListener('click', () => {
   a.click();
   toast('Template downloaded!');
 });
+
+/* ── Survey Management ── */
+
+const _adminSurveys = new Map(); // testId → { enabled, questions[] }
+
+async function renderAdminSurveyView() {
+  const container = qs('#adminSurveyContent');
+  container.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--gray-400)">Loading…</div>`;
+  try {
+    const tests = await DB.getTests();
+    if (!tests.length) {
+      container.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--gray-400)">No tests found.</div>`;
+      return;
+    }
+    tests.forEach(t => {
+      if (!_adminSurveys.has(t.id)) {
+        _adminSurveys.set(t.id, {
+          enabled:   !!t.surveyEnabled,
+          questions: JSON.parse(JSON.stringify(t.surveyQuestions || []))
+        });
+      }
+    });
+    container.innerHTML = tests.map(t => adminSurveyCardHtml(t)).join('');
+  } catch (e) {
+    container.innerHTML = `<div style="color:var(--danger);padding:2rem">Failed to load: ${escHtml(e.message)}</div>`;
+  }
+}
+
+function adminSurveyCardHtml(test) {
+  const s = _adminSurveys.get(test.id) || { enabled: false, questions: [] };
+  const qRows = s.questions.map((q, i) => `
+    <div style="display:flex;align-items:center;gap:.5rem;padding:.5rem .75rem;border-radius:6px;background:var(--gray-50);margin-bottom:.4rem">
+      <span style="flex:1;font-size:.85rem;color:var(--gray-700)">${escHtml(q.text)}
+        <span style="color:var(--gray-400);font-size:.75rem;margin-left:.4rem">(${q.type})</span>
+      </span>
+      <button onclick="adminDeleteSurveyQ('${test.id}',${i})"
+        style="background:none;border:none;cursor:pointer;color:var(--danger);font-size:1rem;padding:0 4px" title="Remove">✕</button>
+    </div>`).join('');
+
+  return `
+  <div class="card" style="margin-bottom:1.25rem" id="adminSurveyCard_${test.id}">
+    <div class="card-body" style="padding:1.25rem 1.5rem">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+        <div>
+          <div style="font-weight:700;font-size:.95rem">${escHtml(test.title)}</div>
+        </div>
+        <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;font-size:.875rem;color:var(--gray-600)">
+          <input type="checkbox" id="adminSurveyToggle_${test.id}" ${s.enabled ? 'checked' : ''}
+            onchange="adminToggleSurvey('${test.id}',this.checked)"
+            style="accent-color:var(--primary);width:16px;height:16px">
+          Enable survey
+        </label>
+      </div>
+      <div id="adminSurveyQList_${test.id}" style="margin-bottom:.75rem">${qRows || '<div style="color:var(--gray-400);font-size:.85rem;margin-bottom:.5rem">No questions yet.</div>'}</div>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <select id="adminSurveyQType_${test.id}" class="form-control" style="width:auto;font-size:.8rem;padding:.25rem .5rem">
+          <option value="text">Text</option>
+          <option value="rating">Rating (stars)</option>
+          <option value="yesno">Yes / No</option>
+          <option value="choice">Multiple choice</option>
+        </select>
+        <input id="adminSurveyQText_${test.id}" class="form-control" placeholder="Question text…"
+          style="flex:1;min-width:200px;font-size:.85rem;padding:.3rem .6rem">
+        <input id="adminSurveyQOpts_${test.id}" class="form-control" placeholder="Options (comma-separated, choice only)"
+          style="flex:1;min-width:160px;font-size:.85rem;padding:.3rem .6rem">
+        <button class="btn btn-secondary btn-sm" onclick="adminAddSurveyQ('${test.id}')">+ Add</button>
+      </div>
+      <button class="btn btn-primary btn-sm" style="margin-top:.75rem" onclick="adminSaveSurvey('${test.id}')">Save Survey</button>
+    </div>
+  </div>`;
+}
+
+function adminToggleSurvey(testId, enabled) {
+  const s = _adminSurveys.get(testId);
+  if (s) s.enabled = enabled;
+}
+
+function adminAddSurveyQ(testId) {
+  const textEl = qs(`#adminSurveyQText_${testId}`);
+  const typeEl = qs(`#adminSurveyQType_${testId}`);
+  const optsEl = qs(`#adminSurveyQOpts_${testId}`);
+  const text   = (textEl.value || '').trim();
+  if (!text) { toast('Enter a question first.', 'warning'); return; }
+
+  const q = { id: uid(), type: typeEl.value, text };
+  if (typeEl.value === 'choice') {
+    q.options = (optsEl.value || '').split(',').map(o => o.trim()).filter(Boolean);
+    if (q.options.length < 2) { toast('Choice questions need at least 2 options.', 'warning'); return; }
+  }
+
+  const s = _adminSurveys.get(testId);
+  s.questions.push(q);
+  textEl.value = '';
+  optsEl.value = '';
+
+  const listEl = qs(`#adminSurveyQList_${testId}`);
+  listEl.innerHTML = s.questions.map((q2, i) => `
+    <div style="display:flex;align-items:center;gap:.5rem;padding:.5rem .75rem;border-radius:6px;background:var(--gray-50);margin-bottom:.4rem">
+      <span style="flex:1;font-size:.85rem;color:var(--gray-700)">${escHtml(q2.text)}
+        <span style="color:var(--gray-400);font-size:.75rem;margin-left:.4rem">(${q2.type})</span>
+      </span>
+      <button onclick="adminDeleteSurveyQ('${testId}',${i})"
+        style="background:none;border:none;cursor:pointer;color:var(--danger);font-size:1rem;padding:0 4px" title="Remove">✕</button>
+    </div>`).join('');
+}
+
+function adminDeleteSurveyQ(testId, idx) {
+  const s = _adminSurveys.get(testId);
+  if (!s) return;
+  s.questions.splice(idx, 1);
+
+  const listEl = qs(`#adminSurveyQList_${testId}`);
+  listEl.innerHTML = s.questions.length
+    ? s.questions.map((q, i) => `
+      <div style="display:flex;align-items:center;gap:.5rem;padding:.5rem .75rem;border-radius:6px;background:var(--gray-50);margin-bottom:.4rem">
+        <span style="flex:1;font-size:.85rem;color:var(--gray-700)">${escHtml(q.text)}
+          <span style="color:var(--gray-400);font-size:.75rem;margin-left:.4rem">(${q.type})</span>
+        </span>
+        <button onclick="adminDeleteSurveyQ('${testId}',${i})"
+          style="background:none;border:none;cursor:pointer;color:var(--danger);font-size:1rem;padding:0 4px" title="Remove">✕</button>
+      </div>`).join('')
+    : '<div style="color:var(--gray-400);font-size:.85rem;margin-bottom:.5rem">No questions yet.</div>';
+}
+
+async function adminSaveSurvey(testId) {
+  const s = _adminSurveys.get(testId);
+  if (!s) return;
+  try {
+    const test = await DB.getTest(testId);
+    test.surveyEnabled   = s.enabled;
+    test.surveyQuestions = s.questions;
+    await DB.upsertTest(test);
+    toast('Survey saved!', 'success');
+  } catch (e) {
+    toast(`Save failed: ${e.message}`, 'danger');
+  }
+}
 
 /* ── Examiners Management ── */
 async function renderExaminersList() {

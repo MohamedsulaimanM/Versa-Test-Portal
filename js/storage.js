@@ -164,6 +164,19 @@ const DB = {
     await db.collection('driveFiles').doc(fileId).delete();
   },
 
+  /* ── Survey Responses ── */
+  async addSurveyResponse(r) {
+    await db.collection('surveyResponses').doc(r.id).set(r);
+  },
+  async getSurveyResponseBySubId(subId) {
+    const snap = await db.collection('surveyResponses').where('submissionId', '==', subId).get();
+    return snap.empty ? null : snap.docs[0].data();
+  },
+  async getSurveyResponses(testId) {
+    const snap = await db.collection('surveyResponses').where('testId', '==', testId).get();
+    return snap.docs.map(d => d.data());
+  },
+
   _hash(s) {
     let h = 5381;
     for (let i = 0; i < s.length; i++) h = (((h << 5) + h) + s.charCodeAt(i)) | 0;

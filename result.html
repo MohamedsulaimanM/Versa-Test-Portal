@@ -49,6 +49,18 @@
       <p id="closeHint" style="display:none;margin-top:.75rem;font-size:.8rem;color:var(--gray-500)">You may close this tab.</p>
     </div>
   </div>
+
+  <!-- Survey section — shown if the test has a survey enabled -->
+  <div id="surveySection" style="display:none;margin-top:1.5rem;text-align:left">
+    <div class="card">
+      <div class="card-body" style="padding:2rem">
+        <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:.25rem">Quick Survey</h3>
+        <p style="color:var(--gray-500);font-size:.875rem;margin-bottom:1.5rem">Share your feedback — it only takes a minute.</p>
+        <div id="surveyQuestions"></div>
+        <button id="surveySubmitBtn" class="btn btn-primary" style="margin-top:1.25rem;width:100%">Submit Feedback</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>

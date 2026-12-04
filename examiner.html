@@ -138,6 +138,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         SharePoint
       </button>
+      <button class="admin-nav-item" data-view="survey">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+        Survey
+      </button>
       <hr class="admin-nav-divider">
       <button id="examLogoutBtn" class="admin-nav-item" style="margin-top:auto;color:var(--danger)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -366,6 +370,15 @@
                target="_blank" class="btn btn-primary">Open SharePoint Folder</a>
           </div>
         </div>
+      </div>
+
+      <!-- ── Survey View ── -->
+      <div id="view_survey" class="admin-view" style="display:none">
+        <div style="margin-bottom:1.5rem">
+          <div class="page-title">Survey</div>
+          <div class="page-subtitle">Create feedback surveys shown to test takers after completion.</div>
+        </div>
+        <div id="examSurveyContent"><div style="text-align:center;padding:2rem;color:var(--gray-400)">Loading…</div></div>
       </div>
 
     </main>
