@@ -1156,19 +1156,23 @@ async function adminViewSurveyResponses(surveyId, surveyName) {
     const questions = survey ? survey.questions || [] : [];
 
     let html = `
-      <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem">
+      <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.5rem;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" onclick="renderAdminSurveyView()">&#8592; Back</button>
-        <div>
+        <div style="flex:1">
           <div class="page-title" style="font-size:1.1rem">${escHtml(surveyName)} — Responses</div>
           <div style="font-size:.85rem;color:var(--gray-500)">${responses.length} response${responses.length !== 1 ? 's' : ''}</div>
         </div>
+        ${responses.length ? `<button class="btn btn-secondary btn-sm" onclick="exportSurveyResponsesCsv(${JSON.stringify(questions)}, window._adminSurveyResponses, '${escHtml(surveyName)}')">⬇ Export CSV</button>` : ''}
       </div>`;
+
+    window._adminSurveyResponses = responses;
 
     if (!responses.length) {
       html += `<div class="card"><div class="card-body" style="text-align:center;padding:2.5rem;color:var(--gray-400)">No responses yet.</div></div>`;
     } else {
       html += responses.map(r => {
         const testTitle = testMap[r.testId] || r.testId;
+        const takerName = r.name ? escHtml(r.name) : '<em style="color:var(--gray-400)">Unknown</em>';
         const answerRows = questions.map(q => {
           const ans = (r.answers || []).find(a => a.questionId === q.id);
           const val = ans ? ans.value : '—';
@@ -1183,9 +1187,12 @@ async function adminViewSurveyResponses(surveyId, surveyName) {
 
         return `<div class="card" style="margin-bottom:.75rem">
           <div class="card-body" style="padding:1rem 1.25rem">
-            <div style="display:flex;justify-content:space-between;margin-bottom:.6rem;font-size:.8rem;color:var(--gray-500)">
-              <span>📋 ${escHtml(testTitle)}</span>
-              <span>${fmtDate(r.submittedAt)}</span>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.6rem">
+              <div>
+                <div style="font-weight:600;font-size:.9rem">${takerName}</div>
+                <div style="font-size:.8rem;color:var(--gray-500)">📋 ${escHtml(testTitle)}</div>
+              </div>
+              <span style="font-size:.8rem;color:var(--gray-500)">${fmtDate(r.submittedAt)}</span>
             </div>
             <table style="width:100%;border-collapse:collapse;border:1px solid var(--gray-100);border-radius:6px;overflow:hidden">
               ${answerRows}
@@ -1199,6 +1206,29 @@ async function adminViewSurveyResponses(surveyId, surveyName) {
   } catch (e) {
     container.innerHTML = `<div style="color:var(--danger);padding:1rem">Failed to load responses: ${escHtml(e.message)}</div>`;
   }
+}
+
+function exportSurveyResponsesCsv(questions, responses, surveyName) {
+  const csvEsc = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const header = ['Name', 'Email', 'Test', 'Date', ...questions.map(q => q.text)];
+  const rows = (responses || []).map(r => {
+    const cols = [
+      r.name || '',
+      r.email || '',
+      r.testTitle || r.testId || '',
+      r.submittedAt ? r.submittedAt.slice(0, 10) : ''
+    ];
+    questions.forEach(q => {
+      const ans = (r.answers || []).find(a => a.questionId === q.id);
+      cols.push(ans ? ans.value : '');
+    });
+    return cols.map(csvEsc).join(',');
+  });
+  const csv = [header.map(csvEsc).join(','), ...rows].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = (surveyName || 'survey') + '_responses.csv';
+  a.click();
 }
 
 /* ── Examiners Management ── */

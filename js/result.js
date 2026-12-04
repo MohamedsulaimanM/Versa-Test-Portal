@@ -141,6 +141,8 @@ async function submitSurvey(sub, test, questions) {
       testId: test.id,
       surveyId: test.surveyId || '',
       examinerId: test.examinerId || '',
+      name: sub.name || '',
+      email: sub.email || '',
       answers,
       submittedAt: new Date().toISOString()
     });
