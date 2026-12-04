@@ -1037,7 +1037,14 @@ async function examViewSub(subId) {
     }).join('')}`;
 
   qs('#examSubDetailBody').innerHTML = `
-    <div style="display:flex;align-items:center;border-bottom:2px solid var(--gray-200);margin-bottom:1.25rem">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:.75rem">
+      <button onclick="downloadExamResult(window._examSubDetailSub, window._examSubDetailTest)"
+        class="btn btn-secondary btn-sm" style="display:flex;align-items:center;gap:.4rem">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download Result
+      </button>
+    </div>
+    <div style="display:flex;gap:0;border-bottom:2px solid var(--gray-200);margin-bottom:1.25rem">
       <button id="esdTabExam" onclick="esdSwitchTab('exam')"
         style="padding:.5rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid var(--primary);margin-bottom:-2px;color:var(--primary)">
         Exam Result
@@ -1045,12 +1052,6 @@ async function examViewSub(subId) {
       <button id="esdTabSurvey" onclick="esdSwitchTab('survey')"
         style="padding:.5rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--gray-400)">
         Survey Response
-      </button>
-      <div style="flex:1"></div>
-      <button onclick="downloadExamResult(window._examSubDetailSub, window._examSubDetailTest)"
-        style="padding:.35rem .85rem;font-size:.8rem;font-weight:600;border:1px solid var(--gray-200);border-radius:6px;background:#fff;cursor:pointer;display:flex;align-items:center;gap:.35rem;margin-bottom:4px">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Download
       </button>
     </div>
     <div id="esdPaneExam">${examHtml}</div>
