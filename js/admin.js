@@ -774,7 +774,7 @@ document.getElementById('clearEjsBtn').onclick = async function() {
 };
 
 /* ── Submission Detail ── */
-function viewSub(subId) {
+async function viewSub(subId) {
   const sub  = _subs.find(s => s.id === subId);
   const test = _tests.find(t => t.id === sub?.testId);
   if (!sub || !test) { toast('Could not load details.', 'danger'); return; }
@@ -801,9 +801,36 @@ function viewSub(subId) {
     ${answers.map((ans, i) => {
       const q = questions[ans.originalIdx !== undefined ? ans.originalIdx : i] || questions[i];
       return renderSubAnswer(q, i, ans);
-    }).join('')}`;
+    }).join('')}
+    <div id="subDetailSurvey"></div>`;
 
   qs('#subDetailOverlay').style.display = 'flex';
+
+  try {
+    const surveyResp = await DB.getSurveyResponseBySubId(subId);
+    if (!surveyResp) return;
+    const survey = await DB.getSurvey(surveyResp.surveyId);
+    if (!survey || !survey.questions?.length) return;
+    const rows = survey.questions.map(q => {
+      const ans = (surveyResp.answers || []).find(a => a.questionId === q.id);
+      const val = ans ? ans.value : '—';
+      const display = q.type === 'rating'
+        ? '★'.repeat(Number(val) || 0) + '☆'.repeat(Math.max(0, 5 - (Number(val) || 0)))
+        : escHtml(String(val));
+      return `<tr>
+        <td style="padding:.4rem .75rem;color:var(--gray-600);font-size:.8rem;width:55%">${escHtml(q.text)}</td>
+        <td style="padding:.4rem .75rem;font-size:.875rem">${display}</td>
+      </tr>`;
+    }).join('');
+    const surveyDiv = qs('#subDetailSurvey');
+    if (surveyDiv) surveyDiv.innerHTML = `
+      <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--gray-200)">
+        <div style="font-size:.85rem;font-weight:600;color:var(--gray-600);margin-bottom:.75rem">Survey Response — ${escHtml(survey.name)}</div>
+        <table style="width:100%;border-collapse:collapse;border:1px solid var(--gray-100);border-radius:6px;overflow:hidden">
+          ${rows}
+        </table>
+      </div>`;
+  } catch (_) {}
 }
 
 function renderSubAnswer(q, idx, ans) {
