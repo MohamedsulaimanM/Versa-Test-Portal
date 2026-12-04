@@ -50,6 +50,19 @@
     </div>
   </div>
 
+  <!-- Survey prompt banner — shown when survey is pending -->
+  <div id="surveyPrompt" style="display:none;margin-top:1.25rem">
+    <div class="card" style="border:1.5px solid var(--primary)">
+      <div class="card-body" style="padding:1.25rem 1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+        <div>
+          <div style="font-weight:600;font-size:.95rem;color:var(--gray-900)">Quick Survey</div>
+          <div style="font-size:.8rem;color:var(--gray-500)">Starting in <strong id="surveyCountdown">30</strong>s…</div>
+        </div>
+        <button id="surveyStartBtn" class="btn btn-primary btn-sm" style="white-space:nowrap">Take Survey Now</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Survey section — shown if the test has a survey enabled -->
   <div id="surveySection" style="display:none;margin-top:1.5rem;text-align:left">
     <div class="card">
@@ -69,6 +82,6 @@
 <script src="js/storage.js?v=10"></script>
 <script src="js/seed.js?v=4"></script>
 <script src="js/utils.js?v=4"></script>
-<script src="js/result.js?v=4"></script>
+<script src="js/result.js?v=5"></script>
 </body>
 </html>

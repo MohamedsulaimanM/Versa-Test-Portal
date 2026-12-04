@@ -36,11 +36,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (survey && survey.questions && survey.questions.length) {
         const existing = await DB.getSurveyResponseBySubId(subId);
         if (!existing) {
-          // Hide result card — survey is the primary screen
-          qs('#resultCard').style.display = 'none';
           renderSurveyQuestions(survey.questions);
-          qs('#surveySection').style.display = '';
           qs('#surveySubmitBtn').onclick = () => submitSurvey(sub, test, survey.questions);
+          startSurveyCountdown();
           return;
         }
       }
@@ -50,6 +48,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   // No survey (or already submitted) — show result card normally
   qs('#resultCard').style.display = '';
 });
+
+function showSurvey() {
+  clearInterval(window._surveyTimer);
+  qs('#resultCard').style.display   = 'none';
+  qs('#surveyPrompt').style.display = 'none';
+  qs('#surveySection').style.display = '';
+}
+
+function startSurveyCountdown() {
+  qs('#resultCard').style.display   = '';
+  qs('#surveyPrompt').style.display = '';
+
+  let secs = 30;
+  window._surveyTimer = setInterval(() => {
+    secs--;
+    const el = qs('#surveyCountdown');
+    if (el) el.textContent = secs;
+    if (secs <= 0) showSurvey();
+  }, 1000);
+
+  qs('#surveyStartBtn').onclick = showSurvey;
+}
 
 function renderSurveyQuestions(questions) {
   const container = qs('#surveyQuestions');
