@@ -36,13 +36,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (survey && survey.questions && survey.questions.length) {
         const existing = await DB.getSurveyResponseBySubId(subId);
         if (!existing) {
+          // Hide result card — survey is the primary screen
+          qs('#resultCard').style.display = 'none';
           renderSurveyQuestions(survey.questions);
           qs('#surveySection').style.display = '';
           qs('#surveySubmitBtn').onclick = () => submitSurvey(sub, test, survey.questions);
+          return;
         }
       }
     } catch (_) {}
   }
+
+  // No survey (or already submitted) — show result card normally
+  qs('#resultCard').style.display = '';
 });
 
 function renderSurveyQuestions(questions) {
@@ -146,12 +152,18 @@ async function submitSurvey(sub, test, questions) {
       answers,
       submittedAt: new Date().toISOString()
     });
-    qs('#surveySection').innerHTML = `
+    document.querySelector('.container').innerHTML = `
       <div class="card">
-        <div class="card-body" style="padding:2rem;text-align:center">
-          <div style="font-size:2rem;margin-bottom:.75rem">🙏</div>
-          <h3 style="font-size:1rem;font-weight:700;margin-bottom:.25rem">Thank you for your feedback!</h3>
-          <p style="color:var(--gray-500);font-size:.875rem">Your response has been recorded.</p>
+        <div class="card-body" style="padding:3rem 2rem;text-align:center">
+          <div style="width:80px;height:80px;border-radius:50%;background:var(--success-light);display:flex;align-items:center;justify-content:center;margin:0 auto 1.5rem">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </div>
+          <h2 style="font-size:1.5rem;font-weight:800;color:var(--gray-900);margin-bottom:.5rem">
+            Thanks for completing the test and survey!
+          </h2>
+          <p style="color:var(--gray-500);font-size:.9rem;margin-top:.75rem">Your responses have been recorded. You may close this tab.</p>
         </div>
       </div>`;
   } catch (e) {
