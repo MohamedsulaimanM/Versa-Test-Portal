@@ -1020,6 +1020,9 @@ async function examViewSub(subId) {
   const questions = test.questions || [];
   const answers   = sub.answers   || [];
 
+  window._examSubDetailSub  = sub;
+  window._examSubDetailTest = test;
+
   const examHtml = `
     <div style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:1.25rem;padding-bottom:1rem;border-bottom:1px solid var(--gray-200)">
       <div><span style="color:var(--gray-500);font-size:.8rem">Score</span><br><strong>${sub.score}%</strong></div>
@@ -1034,7 +1037,7 @@ async function examViewSub(subId) {
     }).join('')}`;
 
   qs('#examSubDetailBody').innerHTML = `
-    <div style="display:flex;gap:0;border-bottom:2px solid var(--gray-200);margin-bottom:1.25rem">
+    <div style="display:flex;align-items:center;border-bottom:2px solid var(--gray-200);margin-bottom:1.25rem">
       <button id="esdTabExam" onclick="esdSwitchTab('exam')"
         style="padding:.5rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid var(--primary);margin-bottom:-2px;color:var(--primary)">
         Exam Result
@@ -1042,6 +1045,12 @@ async function examViewSub(subId) {
       <button id="esdTabSurvey" onclick="esdSwitchTab('survey')"
         style="padding:.5rem 1.25rem;font-size:.875rem;font-weight:600;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--gray-400)">
         Survey Response
+      </button>
+      <div style="flex:1"></div>
+      <button onclick="downloadExamResult(window._examSubDetailSub, window._examSubDetailTest)"
+        style="padding:.35rem .85rem;font-size:.8rem;font-weight:600;border:1px solid var(--gray-200);border-radius:6px;background:#fff;cursor:pointer;display:flex;align-items:center;gap:.35rem;margin-bottom:4px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download
       </button>
     </div>
     <div id="esdPaneExam">${examHtml}</div>
@@ -1088,6 +1097,86 @@ function esdSwitchTab(tab) {
   qs('#esdTabExam').style.color              = isExam ? 'var(--primary)' : 'var(--gray-400)';
   qs('#esdTabSurvey').style.borderBottomColor = isExam ? 'transparent' : 'var(--primary)';
   qs('#esdTabSurvey').style.color             = isExam ? 'var(--gray-400)' : 'var(--primary)';
+}
+
+function downloadExamResult(sub, test) {
+  const questions = test.questions || [];
+  const answers   = sub.answers   || [];
+  const status    = sub.passed === true ? 'Passed' : sub.passed === false ? 'Failed' : 'Completed';
+  const statusColor = sub.passed === true ? '#16a34a' : sub.passed === false ? '#dc2626' : '#6b7280';
+
+  const qaRows = answers.map((ans, i) => {
+    const q = questions[ans.originalIdx !== undefined ? ans.originalIdx : i] || questions[i];
+    if (!q) return '';
+    const correct = ans.correct;
+    const bg      = correct ? '#f0fdf4' : '#fff7f7';
+    const border  = correct ? '#bbf7d0' : '#fecaca';
+    const icon    = correct ? '✓' : '✗';
+    const iconCol = correct ? '#16a34a' : '#dc2626';
+
+    let answerLine = '';
+    if (q.type === 'single' || q.type === 'truefalse') {
+      const opts = q.type === 'single' ? (q.options || []) : ['True', 'False'];
+      answerLine = opts.map((opt, oi) => {
+        const val = q.type === 'truefalse' ? (opt === 'True') : oi;
+        const sel = ans.given === val, isAns = q.type === 'truefalse' ? val === q.correctBool : oi === q.correctIndex;
+        const mark = sel && isAns ? '✓ ' : sel && !isAns ? '✗ ' : isAns ? '→ ' : '○ ';
+        return `<div style="margin:.2rem 0;font-size:.85rem">${mark}${escHtml(String(opt))}</div>`;
+      }).join('');
+    } else if (q.type === 'fillblank') {
+      answerLine = `<div style="font-size:.85rem">Answer: <strong>${escHtml(String(ans.given ?? ''))}</strong></div>`;
+      if (!correct) answerLine += `<div style="font-size:.85rem;color:#16a34a">Correct: <strong>${escHtml(q.correctText || '')}</strong></div>`;
+    } else if (q.type === 'multi') {
+      const givenArr = Array.isArray(ans.given) ? ans.given : [];
+      const corrArr  = q.correctIndices || [];
+      answerLine = (q.options || []).map((opt, oi) => {
+        const sel = givenArr.includes(oi), isAns = corrArr.includes(oi);
+        const mark = sel && isAns ? '✓ ' : sel && !isAns ? '✗ ' : isAns ? '→ ' : '○ ';
+        return `<div style="margin:.2rem 0;font-size:.85rem">${mark}${escHtml(opt)}</div>`;
+      }).join('');
+    }
+
+    return `<div style="margin-bottom:.75rem;padding:.75rem;border-radius:6px;background:${bg};border:1px solid ${border}">
+      <div style="display:flex;justify-content:space-between;margin-bottom:.4rem">
+        <span style="font-weight:600;font-size:.875rem">Q${i+1}. ${escHtml(q.text)}</span>
+        <span style="color:${iconCol};font-weight:700">${icon}</span>
+      </div>
+      ${answerLine}
+    </div>`;
+  }).join('');
+
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+  <title>${escHtml(sub.name)} — ${escHtml(test.title)}</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:720px;margin:0 auto;padding:2rem;color:#111}
+    h1{font-size:1.4rem;font-weight:800;margin:0 0 .25rem}
+    .meta{display:flex;gap:2rem;flex-wrap:wrap;margin:1rem 0 1.5rem;padding:1rem;background:#f8fafc;border-radius:8px}
+    .meta-item span{display:block;font-size:.75rem;color:#6b7280}
+    .meta-item strong{font-size:.95rem}
+    @media print{button{display:none}}
+  </style>
+  </head><body>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem">
+    <div>
+      <h1>${escHtml(test.title)}</h1>
+      <div style="font-size:.9rem;color:#6b7280">${escHtml(sub.name)} · ${escHtml(sub.email)}</div>
+    </div>
+    <button onclick="window.print()" style="padding:.5rem 1rem;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:.875rem">Print / Save PDF</button>
+  </div>
+  <div class="meta">
+    <div class="meta-item"><span>Score</span><strong>${sub.score}%</strong></div>
+    <div class="meta-item"><span>Points</span><strong>${sub.earned}/${sub.total}</strong></div>
+    <div class="meta-item"><span>Status</span><strong style="color:${statusColor}">${status}</strong></div>
+    <div class="meta-item"><span>Time Taken</span><strong>${fmtDuration(sub.timeTaken)}</strong></div>
+    <div class="meta-item"><span>Submitted</span><strong>${fmtDate(sub.submittedAt)}</strong></div>
+  </div>
+  <hr style="border:none;border-top:1px solid #e2e8f0;margin-bottom:1rem">
+  ${qaRows}
+  </body></html>`;
+
+  const w = window.open('', '_blank');
+  w.document.write(html);
+  w.document.close();
 }
 
 /* ════════════════════════════════════════════
